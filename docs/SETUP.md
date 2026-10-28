@@ -10,12 +10,19 @@
 6. Run `python -m jarvis.main` from the project root with `src` on the path
    (e.g. `set PYTHONPATH=src` on Windows).
 
+## Voice mode
+
+1. `pip install -r requirements-voice.txt`
+2. For GPU speech recognition, install the NVIDIA CUDA 12 runtime and cuDNN 9. Without them it falls back to CPU (slower). You can force CPU with `JARVIS_STT_DEVICE=cpu`.
+3. `python -m jarvis.main --voice`, press Enter to start speaking and Enter again to stop.
+4. The first run downloads the Whisper model (`small` is about 500 MB).
+
 ## Planned next
 
 | Stage | Item | Needs |
 |-------|------|-------|
 | 1 | Terminal chat with local model | Done (skeleton) |
-| 2 | Speech to text | Choose engine (e.g. faster-whisper) |
+| 2 | Speech to text | Done (faster-whisper, push-to-talk). Needs testing on the laptop |
 | 3 | Text to speech | Choose engine (e.g. Piper) |
 | 4 | Social media post drafting | Decide platforms and tone examples |
 | 5 | Home automation | List of devices and protocol (MQTT, Home Assistant, etc.) |

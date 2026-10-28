@@ -24,6 +24,13 @@ ollama pull llama3.1:8b
 python -m jarvis.main
 ```
 
+Voice mode (push-to-talk, local speech to text):
+
+```bash
+pip install -r requirements-voice.txt
+python -m jarvis.main --voice
+```
+
 See [docs/SETUP.md](docs/SETUP.md) for the full setup steps and what is still needed.
 
 ## Layout
@@ -40,4 +47,4 @@ i7-14700HX, 16 GB DDR5, 1 TB NVMe, RTX 4070 8 GB. 7-8B parameter models run comf
 
 ## License
 
-Not chosen yet.
+MIT. See [LICENSE](LICENSE).
