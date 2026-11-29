@@ -7,6 +7,15 @@ from pathlib import Path
 
 ROOMS = ["bedroom", "living_room", "kitchen", "garage"]
 
+
+def room_named(room: str, text: str) -> bool:
+    """True if the user's own words name this room (models sometimes guess one)."""
+    text = (text or "").lower()
+    words = {room, room.replace("_", " "), room.replace("_", "")}
+    if room == "living_room":
+        words |= {"lounge", "hall"}
+    return any(w in text for w in words)
+
 # Tools listed here ask for a yes/no before running. Empty for now because the
 # light is simulated; add "set_light" once it switches real hardware.
 CONFIRM_FIRST: set[str] = set()

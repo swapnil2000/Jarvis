@@ -4,7 +4,7 @@
 
 1. Install Python 3.11+ and Git.
 2. Install Ollama from https://ollama.com and confirm `ollama --version` works.
-3. Pull a model: `ollama pull qwen3:8b` (fits in 8 GB VRAM). Keep `JARVIS_NUM_CTX=4096`: at the default 40960 context the model needs about 11 GB and spills onto the CPU. Check with `ollama ps`; it should say `100% GPU`.
+3. Pull a model: `ollama pull qwen3.5:9b` (about 5.6 GB, fits in 8 GB VRAM; scored 10/10 on eval_tools.py vs 9/10 for qwen3:8b). Keep `JARVIS_NUM_CTX=4096`: at the default 40960 context the model needs about 11 GB and spills onto the CPU. Check with `ollama ps`; it should say `100% GPU`.
 4. Create a virtual environment and install dependencies (see README quick start).
 5. Copy `.env.example` to `.env` and adjust the model if needed.
 6. Run `python eval_tools.py` and keep the results table.

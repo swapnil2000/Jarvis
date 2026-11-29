@@ -7,7 +7,7 @@ import re
 import ollama
 from dotenv import load_dotenv
 
-from jarvis.tools import CONFIRM_FIRST, TOOLS, run_tool
+from jarvis.tools import CONFIRM_FIRST, TOOLS, room_named, run_tool
 
 MAX_HISTORY = 40
 
@@ -35,6 +35,14 @@ def chat_once(client, model, messages, num_ctx):
     return client.chat(**kwargs)
 
 
+def last_user(messages: list) -> str:
+    """Text of the most recent user message."""
+    for m in reversed(messages):
+        if isinstance(m, dict) and m.get("role") == "user":
+            return str(m.get("content", ""))
+    return ""
+
+
 def respond(client, model, messages, num_ctx, max_steps, confirm=input) -> str:
     """Send the conversation, run any tool calls, return the final reply text."""
     for _ in range(max_steps):
@@ -45,7 +53,10 @@ def respond(client, model, messages, num_ctx, max_steps, confirm=input) -> str:
             return clean(msg.content)
         for call in calls:
             name, args = call.function.name, dict(call.function.arguments or {})
-            if name in CONFIRM_FIRST and confirm(f"  allow {name}({args})? [y/N] ").lower() != "y":
+            if name == "set_light" and not room_named(str(args.get("room", "")), last_user(messages)):
+                result = ("Error: the user did not say which room. Do not guess; "
+                          "ask the user which room they mean.")
+            elif name in CONFIRM_FIRST and confirm(f"  allow {name}({args})? [y/N] ").lower() != "y":
                 result = "The user declined this action."
             else:
                 result = run_tool(name, args)
@@ -63,7 +74,7 @@ def main() -> None:
 
     load_dotenv()
     host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    model = os.getenv("JARVIS_MODEL", "qwen3:8b")
+    model = os.getenv("JARVIS_MODEL", "qwen3.5:9b")
     num_ctx = int(os.getenv("JARVIS_NUM_CTX", "4096"))
     max_steps = int(os.getenv("JARVIS_MAX_TOOL_STEPS", "5"))
     system = os.getenv(

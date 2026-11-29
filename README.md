@@ -20,7 +20,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 copy .env.example .env
-ollama pull qwen3:8b
+ollama pull qwen3.5:9b
 python eval_tools.py        # checks the model picks the right tools
 set PYTHONPATH=src          # Windows PowerShell: $env:PYTHONPATH="src"
 python -m jarvis.main

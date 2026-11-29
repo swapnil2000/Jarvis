@@ -31,7 +31,7 @@ CASES = [
 
 def main() -> None:
     load_dotenv()
-    model = os.getenv("JARVIS_MODEL", "qwen3:8b")
+    model = os.getenv("JARVIS_MODEL", "qwen3.5:9b")
     num_ctx = int(os.getenv("JARVIS_NUM_CTX", "4096"))
     client = ollama.Client(host=os.getenv("OLLAMA_HOST", "http://localhost:11434"))
     system = "You are Jarvis, a concise personal assistant. Use tools when they fit. If a tool needs information the user has not given, ask instead of guessing."
