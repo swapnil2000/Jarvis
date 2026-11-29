@@ -81,7 +81,10 @@ def main() -> None:
         "JARVIS_SYSTEM_PROMPT",
         "You are Jarvis, a concise and helpful personal assistant. "
         "Use tools when they fit the request. If a tool needs information the user "
-        "has not given (for example which room), ask instead of guessing.",
+        "has not given (for example which room), ask instead of guessing. "
+        "Reply in the same language and style as the user's latest message: "
+        "English for English, Hindi for Hindi, Hinglish for Hinglish. "
+        "Notes are saved locally in notes.json in the Jarvis data folder, not in any notes app.",
     )
 
     stt = None

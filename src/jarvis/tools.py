@@ -60,15 +60,20 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "list_notes",
-            "description": "List the notes the user has saved.",
+            "description": "List the notes the user has saved, and the file they are stored in.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
 ]
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
 def _data_dir() -> Path:
     path = Path(os.getenv("JARVIS_DATA_DIR", "data"))
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path  # same place whichever folder Jarvis starts from
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -109,14 +114,15 @@ def save_note(text: str) -> str:
     notes = _read_json("notes.json", [])
     notes.append({"time": datetime.now().isoformat(timespec="seconds"), "text": text})
     _write_json("notes.json", notes)
-    return f"Saved note #{len(notes)}."
+    return f"Saved note #{len(notes)} in {_data_dir() / 'notes.json'}."
 
 
 def list_notes() -> str:
     notes = _read_json("notes.json", [])
     if not notes:
         return "No notes saved."
-    return "\n".join(f"{i}. {n['text']} ({n['time']})" for i, n in enumerate(notes, 1))
+    lines = "\n".join(f"{i}. {n['text']} ({n['time']})" for i, n in enumerate(notes, 1))
+    return f"{lines}\n(Stored in {_data_dir() / 'notes.json'})"
 
 
 _REGISTRY = {

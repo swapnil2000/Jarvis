@@ -2,6 +2,8 @@
 
 import os
 import queue
+import sys
+from pathlib import Path
 
 SAMPLE_RATE = 16000
 
@@ -11,12 +13,20 @@ class SpeechToText:
         # Imported here so text-only mode works without the voice dependencies.
         from faster_whisper import WhisperModel
 
-        model_size = model_size or os.getenv("JARVIS_STT_MODEL", "small")
+        _add_nvidia_dlls()
+        model_size = model_size or os.getenv("JARVIS_STT_MODEL", "large-v3-turbo")
         device = device or os.getenv("JARVIS_STT_DEVICE", "auto")
         if device == "auto":
             device = "cuda" if _cuda_available() else "cpu"
-        compute_type = "float16" if device == "cuda" else "int8"
-        self.model = WhisperModel(model_size, device=device, compute_type=compute_type)
+        self.model_size = model_size
+        self._load(device)
+
+    def _load(self, device: str) -> None:
+        from faster_whisper import WhisperModel
+
+        # int8_float16 keeps Whisper around 1 GB of VRAM so the LLM stays 100% on GPU.
+        compute_type = "int8_float16" if device == "cuda" else "int8"
+        self.model = WhisperModel(self.model_size, device=device, compute_type=compute_type)
         self.device = device
 
     def record(self):
@@ -45,11 +55,41 @@ class SpeechToText:
     def transcribe(self, audio) -> str:
         if len(audio) == 0:
             return ""
+        try:
+            return self._run(audio)
+        except RuntimeError as exc:
+            # On Windows the GPU is often found but NVIDIA's cuBLAS/cuDNN DLLs are missing.
+            if self.device != "cuda" or not any(k in str(exc).lower() for k in ("cublas", "cudnn", "cuda")):
+                raise
+            print(f"GPU speech failed ({exc}). Switching speech to CPU.")
+            self._load("cpu")
+            return self._run(audio)
+
+    def _run(self, audio) -> str:
         segments, _info = self.model.transcribe(audio, language=None, vad_filter=True)
         return " ".join(s.text.strip() for s in segments).strip()
 
     def listen(self) -> str:
         return self.transcribe(self.record())
+
+
+def _add_nvidia_dlls() -> None:
+    """On Windows, make the pip-installed NVIDIA cuBLAS/cuDNN DLLs findable.
+
+    Install them with: pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
+    """
+    if sys.platform != "win32":
+        return
+    for base in map(Path, sys.path):
+        nvidia = base / "nvidia"
+        if not nvidia.is_dir():
+            continue
+        for bin_dir in nvidia.glob("*/bin"):
+            os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
+            try:
+                os.add_dll_directory(str(bin_dir))
+            except OSError:
+                pass
 
 
 def _cuda_available() -> bool:
