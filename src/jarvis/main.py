@@ -1,10 +1,57 @@
-"""Terminal chat with a local Ollama model, optionally using voice input."""
+"""Terminal chat with a local Ollama model: tool calling, optional voice input."""
 
 import argparse
 import os
+import re
 
 import ollama
 from dotenv import load_dotenv
+
+from jarvis.tools import CONFIRM_FIRST, TOOLS, run_tool
+
+MAX_HISTORY = 40
+
+
+def clean(text: str) -> str:
+    """Drop <think>...</think> blocks some models put in the reply."""
+    return re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL).strip()
+
+
+def trim(messages: list) -> list:
+    """Keep the system prompt plus the latest turns, starting at a user message."""
+    if len(messages) <= MAX_HISTORY:
+        return messages
+    tail = messages[-(MAX_HISTORY - 1):]
+    while tail and not (isinstance(tail[0], dict) and tail[0].get("role") == "user"):
+        tail = tail[1:]
+    return [messages[0]] + tail
+
+
+def chat_once(client, model, messages, num_ctx):
+    kwargs = {"model": model, "messages": messages, "tools": TOOLS,
+              "options": {"num_ctx": num_ctx}}
+    if model.startswith("qwen3"):
+        kwargs["think"] = False  # skip slow reasoning output
+    return client.chat(**kwargs)
+
+
+def respond(client, model, messages, num_ctx, max_steps, confirm=input) -> str:
+    """Send the conversation, run any tool calls, return the final reply text."""
+    for _ in range(max_steps):
+        msg = chat_once(client, model, messages, num_ctx).message
+        messages.append(msg)
+        calls = msg.tool_calls or []
+        if not calls:
+            return clean(msg.content)
+        for call in calls:
+            name, args = call.function.name, dict(call.function.arguments or {})
+            if name in CONFIRM_FIRST and confirm(f"  allow {name}({args})? [y/N] ").lower() != "y":
+                result = "The user declined this action."
+            else:
+                result = run_tool(name, args)
+            print(f"  [tool] {name}({args}) -> {result}")
+            messages.append({"role": "tool", "tool_name": name, "content": result})
+    return "I stopped because I was calling tools too many times in a row."
 
 
 def main() -> None:
@@ -16,10 +63,14 @@ def main() -> None:
 
     load_dotenv()
     host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    model = os.getenv("JARVIS_MODEL", "llama3.1:8b")
+    model = os.getenv("JARVIS_MODEL", "qwen3:8b")
+    num_ctx = int(os.getenv("JARVIS_NUM_CTX", "4096"))
+    max_steps = int(os.getenv("JARVIS_MAX_TOOL_STEPS", "5"))
     system = os.getenv(
         "JARVIS_SYSTEM_PROMPT",
-        "You are Jarvis, a concise and helpful personal assistant.",
+        "You are Jarvis, a concise and helpful personal assistant. "
+        "Use tools when they fit the request. If a tool needs information the user "
+        "has not given (for example which room), ask instead of guessing.",
     )
 
     stt = None
@@ -32,7 +83,7 @@ def main() -> None:
 
     client = ollama.Client(host=host)
     messages = [{"role": "system", "content": system}]
-    print(f"Jarvis ready ({model}). Say or type 'exit' to quit.")
+    print(f"Jarvis ready ({model}, context {num_ctx}). Say or type 'exit' to quit.")
 
     while True:
         try:
@@ -49,14 +100,18 @@ def main() -> None:
             continue
 
         messages.append({"role": "user", "content": user})
-        reply = ""
-        print("jarvis> ", end="", flush=True)
-        for chunk in client.chat(model=model, messages=messages, stream=True):
-            piece = chunk["message"]["content"]
-            reply += piece
-            print(piece, end="", flush=True)
-        print()
-        messages.append({"role": "assistant", "content": reply})
+        messages[:] = trim(messages)
+        try:
+            reply = respond(client, model, messages, num_ctx, max_steps)
+        except ollama.ResponseError as exc:
+            print(f"jarvis> Ollama error: {exc}")
+            messages.pop()
+            continue
+        except Exception as exc:
+            print(f"jarvis> Could not reach Ollama ({exc}). Is it running?")
+            messages.pop()
+            continue
+        print(f"jarvis> {reply}")
 
 
 if __name__ == "__main__":

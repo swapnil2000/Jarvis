@@ -4,7 +4,7 @@ A personal, local-first JARVIS-style assistant for home automation and social me
 
 ## Status
 
-Early stage. Software side first, on the laptop. The hardware node (Arduino Nano ESP32 or Raspberry Pi acting as mic/speaker) is on hold until the software works.
+Phase 1 written: terminal chat with tool calling (time, simulated lights, notes) plus push-to-talk voice input. Not yet verified on a real model: run `python eval_tools.py` first. Software side first, on the laptop. The hardware node (Arduino Nano ESP32 or Raspberry Pi acting as mic/speaker) is on hold until the software works.
 
 ## Goals
 
@@ -20,7 +20,9 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 copy .env.example .env
-ollama pull llama3.1:8b
+ollama pull qwen3:8b
+python eval_tools.py        # checks the model picks the right tools
+set PYTHONPATH=src          # Windows PowerShell: $env:PYTHONPATH="src"
 python -m jarvis.main
 ```
 
@@ -36,7 +38,8 @@ See [docs/SETUP.md](docs/SETUP.md) for the full setup steps and what is still ne
 ## Layout
 
 ```
-src/jarvis/     application code
+src/jarvis/     application code (main.py chat loop, tools.py tools, stt.py speech to text)
+eval_tools.py   tool-calling check for the local model
 docs/           setup notes and roadmap
 .env.example    configuration template (copy to .env, never commit .env)
 ```

@@ -4,11 +4,12 @@
 
 1. Install Python 3.11+ and Git.
 2. Install Ollama from https://ollama.com and confirm `ollama --version` works.
-3. Pull a model: `ollama pull llama3.1:8b` (fits in 8 GB VRAM).
+3. Pull a model: `ollama pull qwen3:8b` (fits in 8 GB VRAM). Keep `JARVIS_NUM_CTX=4096`: at the default 40960 context the model needs about 11 GB and spills onto the CPU. Check with `ollama ps`; it should say `100% GPU`.
 4. Create a virtual environment and install dependencies (see README quick start).
 5. Copy `.env.example` to `.env` and adjust the model if needed.
-6. Run `python -m jarvis.main` from the project root with `src` on the path
-   (e.g. `set PYTHONPATH=src` on Windows).
+6. Run `python eval_tools.py` and keep the results table.
+7. Run the chat with `src` on the path: `$env:PYTHONPATH="src"` (PowerShell) or `set PYTHONPATH=src` (cmd), then `python -m jarvis.main`.
+8. Try: "what time is it?", "turn on the bedroom light", "save a note: call the client tomorrow", "what notes do I have?", "turn on the light" (it should ask which room). Notes and light states are saved in `data/`.
 
 ## Voice mode
 
@@ -21,7 +22,7 @@
 
 | Stage | Item | Needs |
 |-------|------|-------|
-| 1 | Terminal chat with local model | Done (skeleton) |
+| 1 | Terminal chat with local model and tool calling | Written, mocked-model test passed. Needs `eval_tools.py` run on the laptop |
 | 2 | Speech to text | Done (faster-whisper, push-to-talk). Needs testing on the laptop |
 | 3 | Text to speech | Choose engine (e.g. Piper) |
 | 4 | Social media post drafting | Decide platforms and tone examples |
