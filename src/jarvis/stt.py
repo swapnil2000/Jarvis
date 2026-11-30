@@ -52,6 +52,41 @@ class SpeechToText:
             return np.zeros(0, dtype="float32")
         return np.concatenate(chunks).flatten()
 
+    def record_auto(self, start_timeout: float = 8.0):
+        """Hands-free recording: starts when you speak, stops after a pause.
+
+        Returns an empty array if nobody speaks within start_timeout seconds.
+        """
+        import numpy as np
+        import sounddevice as sd
+
+        from jarvis.wake import Endpointer
+
+        chunk = int(SAMPLE_RATE * 0.03)
+        endpoint = Endpointer(chunk_seconds=0.03, start_timeout=start_timeout)
+        preroll: list = []  # keep a little audio before the first word
+        chunks: list = []
+        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=chunk) as stream:
+            while True:
+                data, _overflow = stream.read(chunk)
+                data = data.flatten()
+                state = endpoint.feed(data)
+                if state == "timeout":
+                    return np.zeros(0, dtype="float32")
+                if endpoint.heard:
+                    chunks.extend(preroll)
+                    preroll = []
+                    chunks.append(data)
+                else:
+                    preroll.append(data)
+                    preroll = preroll[-10:]  # about 0.3 s
+                if state == "done":
+                    break
+        return np.concatenate(chunks) if chunks else np.zeros(0, dtype="float32")
+
+    def listen_auto(self, start_timeout: float = 8.0) -> str:
+        return self.transcribe(self.record_auto(start_timeout))
+
     def transcribe(self, audio) -> str:
         if len(audio) == 0:
             return ""

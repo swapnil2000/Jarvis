@@ -92,6 +92,7 @@ def main() -> None:
         "--voice", action="store_true", help="speak instead of typing (push-to-talk)"
     )
     parser.add_argument("--speak", action="store_true", help="read replies aloud (on by default with --voice)")
+    parser.add_argument("--wake", action="store_true", help="wait for 'Hey Jarvis' instead of pressing Enter (use with --voice)")
     parser.add_argument("--mute", action="store_true", help="do not read replies aloud")
     args = parser.parse_args()
 
@@ -115,7 +116,9 @@ def main() -> None:
     # Always added, even when JARVIS_SYSTEM_PROMPT is overridden in .env
     system += (" When the user asks to save code or text to a file (.py, .txt, ...), call save_file with "
                "the file name and leave content empty, so the code you already wrote is saved exactly. "
-               "Never tell the user to copy and paste it themselves.")
+               "Never tell the user to copy and paste it themselves. "
+               "When the user asks about a photo or image file, call look_at_image with its name or path, "
+               "then answer in the user's language using what the tool returned. Never invent what is in an image.")
 
     stt = None
     if args.voice:
@@ -138,13 +141,43 @@ def main() -> None:
             tts = None
             print(f"Spoken replies are off: {exc}")
 
+    wake = None
+    if args.wake and stt:
+        from jarvis.wake import WakeWord
+
+        print("Loading wake word...")
+        try:
+            wake = WakeWord()
+            print("Wake word ready: say 'Hey Jarvis'.")
+        except Exception as exc:
+            print(f"Wake word is off, using Enter to talk: {exc}")
+    greeting = os.getenv("JARVIS_GREETING", "What can I help you with?")
+    follow_up = False  # after a reply, keep listening a few seconds without the wake word
+    follow_secs = float(os.getenv("JARVIS_FOLLOWUP_SECONDS", "8"))
+
     client = ollama.Client(host=host)
     messages = [{"role": "system", "content": system}]
     print(f"Jarvis ready ({model}, context {num_ctx}). Say or type 'exit' to quit.")
 
     while True:
         try:
-            if stt:
+            if stt and wake:
+                if not follow_up:
+                    print("Waiting for 'Hey Jarvis'...")
+                    wake.wait()
+                    from jarvis.wake import beep
+
+                    beep()
+                    print(f"jarvis> {greeting}")
+                    if tts:
+                        tts.speak(greeting)
+                user = stt.listen_auto(start_timeout=follow_secs if follow_up else 8.0)
+                if not user:
+                    follow_up = False
+                    print("(heard nothing, going back to sleep)")
+                    continue
+                print(f"you> {user}")
+            elif stt:
                 user = stt.listen()
                 print(f"you> {user}")
             else:
@@ -169,6 +202,7 @@ def main() -> None:
             messages.pop()
             continue
         print(f"jarvis> {reply}")
+        follow_up = wake is not None
         if tts and reply:
             try:
                 tts.speak(reply)

@@ -38,3 +38,22 @@
 - Which social platforms to draft for, plus a few sample posts for tone
 - Wake word or push-to-talk preference
 - Decision on Home Assistant vs direct integrations
+
+## Wake word ("Hey Jarvis")
+
+`run.bat` now waits for you to say "Hey Jarvis". Jarvis beeps, says "What can I help you with?",
+listens until you pause, answers, then keeps listening for about 8 seconds so you can ask a follow-up
+without the wake word. If you say nothing it goes back to sleep.
+
+- Install once: `pip install -r requirements-voice.txt` (adds openwakeword; the model downloads on first run).
+- `run.bat --push` = press Enter to talk, as before. `run.bat --mute` = silent replies. `run.bat --text` = typing only.
+- Misses you? Lower `JARVIS_WAKE_THRESHOLD` (default 0.5, try 0.35). Wakes by mistake? Raise it (try 0.7).
+- Cuts you off mid-sentence? Raise `JARVIS_SILENCE_SECONDS` (default 1.2).
+- The wake word runs on the CPU and nothing is recorded before it fires.
+
+## Reading photos
+
+Say or type e.g. "What is in the photo receipt.jpg?" Jarvis looks for the file in Pictures, Downloads,
+Desktop and the Jarvis `files` folder (change with `JARVIS_ALLOWED_DIRS` in .env), asks `allow look_at_image(...)? [y/N]`
+in the terminal, then describes the image with the same qwen3.5:9b model. Big photos are shrunk to 1024 px first.
+Install once: `pip install -r requirements.txt` (adds Pillow). Files outside the allowed folders are refused.

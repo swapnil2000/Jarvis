@@ -55,3 +55,8 @@ i7-14700HX, 16 GB DDR5, 1 TB NVMe, RTX 4070 8 GB. 7-8B parameter models run comf
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Wake word
+
+`run.bat` listens for "Hey Jarvis", greets you, listens until you pause, and replies out loud.
+See docs/SETUP.md ("Wake word") for options.

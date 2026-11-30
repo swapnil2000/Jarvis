@@ -27,7 +27,7 @@ def room_named(room: str, text: str) -> bool:
 
 # Tools listed here ask for a yes/no before running. Empty for now because the
 # light is simulated; add "set_light" once it switches real hardware.
-CONFIRM_FIRST: set[str] = set()
+CONFIRM_FIRST: set[str] = {"look_at_image"}  # reading a file on the PC always asks first
 
 TOOLS = [
     {
@@ -81,6 +81,24 @@ TOOLS = [
                     "content": {"type": "string", "description": "Leave empty to save the code/text from the last reply."},
                 },
                 "required": ["filename"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "look_at_image",
+            "description": (
+                "Look at a photo or image file on the user's computer and describe it, read text in it, "
+                "or answer a question about it. Give the file name or full path the user mentioned."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Image file name or full path, e.g. receipt.jpg"},
+                    "question": {"type": "string", "description": "What to look for. Default: describe the image."},
+                },
+                "required": ["path"],
             },
         },
     },
@@ -182,6 +200,86 @@ def save_file(filename: str, content: str = "") -> str:
     return f"Saved {len(content.splitlines())} lines to {target}"
 
 
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
+
+
+def allowed_dirs() -> list[Path]:
+    """Folders Jarvis may read images from. Override with JARVIS_ALLOWED_DIRS (separated by ;)."""
+    raw = os.getenv("JARVIS_ALLOWED_DIRS", "")
+    if raw.strip():
+        dirs = [Path(p.strip().strip('"')).expanduser() for p in raw.split(os.pathsep) if p.strip()]
+    else:
+        home = Path.home()
+        dirs = [_files_dir(), home / "Pictures", home / "Downloads", home / "Desktop"]
+    return [d.resolve() for d in dirs if d.exists()]
+
+
+def _find_image(path: str) -> tuple[Path | None, str]:
+    """Resolve a name or path to a real file inside an allowed folder."""
+    path = str(path).strip().strip('"').strip("'")
+    if not path:
+        return None, "Error: no image file given."
+    allowed = allowed_dirs()
+    candidate = Path(path).expanduser()
+    options = [candidate] if candidate.is_absolute() else [d / candidate for d in allowed]
+    for option in options:
+        try:
+            real = option.resolve()
+        except OSError:
+            continue
+        if real.is_file():
+            if not any(real.is_relative_to(d) for d in allowed):
+                return None, ("Error: that file is outside the folders Jarvis may read: "
+                              + ", ".join(str(d) for d in allowed))
+            return real, ""
+    return None, f"Error: could not find '{path}' in: " + ", ".join(str(d) for d in allowed)
+
+
+def _image_bytes(file: Path) -> bytes:
+    """Shrink big photos so the vision model stays fast and keeps its VRAM."""
+    try:
+        from PIL import Image
+        import io
+
+        max_side = int(os.getenv("JARVIS_IMAGE_MAX_SIDE", "1024"))
+        with Image.open(file) as img:
+            img = img.convert("RGB")
+            img.thumbnail((max_side, max_side))
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=90)
+            return buf.getvalue()
+    except ImportError:
+        return file.read_bytes()
+
+
+def look_at_image(path: str, question: str = "") -> str:
+    file, error = _find_image(path)
+    if error:
+        return error
+    if file.suffix.lower() not in IMAGE_EXTENSIONS:
+        return f"Error: '{file.suffix}' is not an image type. Allowed: {', '.join(sorted(IMAGE_EXTENSIONS))}."
+    if file.stat().st_size > MAX_IMAGE_BYTES:
+        return "Error: the image is larger than 20 MB."
+    import ollama
+
+    question = (question or "").strip() or "Describe this image in detail. Read out any text you can see."
+    client = ollama.Client(host=os.getenv("OLLAMA_HOST", "http://localhost:11434"))
+    kwargs = {
+        "model": os.getenv("JARVIS_MODEL", "qwen3.5:9b"),
+        "messages": [{
+            "role": "user",
+            "content": question + "\n(Answer in the same language as this question. Only describe what is visible.)",
+            "images": [_image_bytes(file)],
+        }],
+        "options": {"num_ctx": int(os.getenv("JARVIS_NUM_CTX", "4096"))},
+    }
+    if kwargs["model"].startswith("qwen3"):
+        kwargs["think"] = False
+    reply = client.chat(**kwargs).message.content or ""
+    return f"[Image {file.name}] {reply.strip()}"
+
+
 def list_notes() -> str:
     notes = _read_json("notes.json", [])
     if not notes:
@@ -195,6 +293,7 @@ _REGISTRY = {
     "set_light": set_light,
     "save_note": save_note,
     "save_file": save_file,
+    "look_at_image": look_at_image,
     "list_notes": list_notes,
 }
 
