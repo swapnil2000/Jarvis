@@ -2,19 +2,28 @@
 
 import json
 import os
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
 ROOMS = ["bedroom", "living_room", "kitchen", "garage"]
 
 
+ROOM_WORDS = {
+    "bedroom": ["बेडरूम", "बैडरूम", "शयनकक्ष", "सोने का कमरा", "सोने के कमरे"],
+    "living_room": ["लिविंग रूम", "लिविंगरूम", "ड्राइंग रूम", "ड्रॉइंग रूम", "बैठक", "हॉल", "lounge", "hall", "drawing room"],
+    "kitchen": ["किचन", "रसोई", "रसोईघर", "rasoi"],
+    "garage": ["गैराज", "गराज", "गेराज"],
+}
+
+
 def room_named(room: str, text: str) -> bool:
     """True if the user's own words name this room (models sometimes guess one)."""
-    text = (text or "").lower()
+    text = unicodedata.normalize("NFC", (text or "").lower())
     words = {room, room.replace("_", " "), room.replace("_", "")}
-    if room == "living_room":
-        words |= {"lounge", "hall"}
-    return any(w in text for w in words)
+    words |= set(ROOM_WORDS.get(room, []))
+    return any(unicodedata.normalize("NFC", w.lower()) in text for w in words)
+
 
 # Tools listed here ask for a yes/no before running. Empty for now because the
 # light is simulated; add "set_light" once it switches real hardware.

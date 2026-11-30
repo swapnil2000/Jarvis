@@ -70,6 +70,8 @@ def main() -> None:
     parser.add_argument(
         "--voice", action="store_true", help="speak instead of typing (push-to-talk)"
     )
+    parser.add_argument("--speak", action="store_true", help="read replies aloud (on by default with --voice)")
+    parser.add_argument("--mute", action="store_true", help="do not read replies aloud")
     args = parser.parse_args()
 
     load_dotenv()
@@ -84,6 +86,8 @@ def main() -> None:
         "has not given (for example which room), ask instead of guessing. "
         "Reply in the same language and style as the user's latest message: "
         "English for English, Hindi for Hindi, Hinglish for Hinglish. "
+        "When the user writes Hindi in Devanagari, answer in Devanagari; "
+        "when the user writes Hinglish in Roman letters, answer in Roman letters. "
         "Notes are saved locally in notes.json in the Jarvis data folder, not in any notes app.",
     )
 
@@ -94,6 +98,19 @@ def main() -> None:
         print("Loading speech model...")
         stt = SpeechToText()
         print(f"Speech model ready on {stt.device}.")
+
+    tts = None
+    if (args.speak or args.voice) and not args.mute:
+        from jarvis.tts import TextToSpeech
+
+        print("Loading voices...")
+        try:
+            tts = TextToSpeech()
+            tts.preload()
+            print("Voices ready.")
+        except Exception as exc:
+            tts = None
+            print(f"Spoken replies are off: {exc}")
 
     client = ollama.Client(host=host)
     messages = [{"role": "system", "content": system}]
@@ -126,6 +143,12 @@ def main() -> None:
             messages.pop()
             continue
         print(f"jarvis> {reply}")
+        if tts and reply:
+            try:
+                tts.speak(reply)
+            except Exception as exc:
+                tts = None
+                print(f"(Spoken replies stopped: {exc})")
 
 
 if __name__ == "__main__":

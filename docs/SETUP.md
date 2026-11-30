@@ -16,7 +16,10 @@
 1. `pip install -r requirements-voice.txt`
 2. For GPU speech recognition, install the NVIDIA CUDA 12 runtime and cuDNN 9. Without them it falls back to CPU (slower). You can force CPU with `JARVIS_STT_DEVICE=cpu`.
 3. `python -m jarvis.main --voice`, press Enter to start speaking and Enter again to stop.
-4. The first run downloads the Whisper model (`small` is about 500 MB).
+4. The first run downloads the Whisper model (`large-v3-turbo`, about 1.6 GB).
+5. Spoken replies use Piper on the CPU (no GPU memory). The first run downloads two voices into `voices/`: `en_US-ryan-medium` and `hi_IN-pratham-medium`. Change them with `JARVIS_TTS_VOICE_EN` / `JARVIS_TTS_VOICE_HI` (Hindi options: `hi_IN-priyamvada-medium`, `hi_IN-rohan-medium`).
+6. Start with `run.bat` (voice and spoken replies), `run.bat --mute` (no speech out) or `run.bat --text` (typing).
+7. Reply text in Devanagari is read by the Hindi voice. Hinglish in Roman letters is read by the English voice, which sounds accented; test it and tell us if it is good enough.
 
 ## Planned next
 
@@ -24,7 +27,7 @@
 |-------|------|-------|
 | 1 | Terminal chat with local model and tool calling | Written, mocked-model test passed. Needs `eval_tools.py` run on the laptop |
 | 2 | Speech to text | Done (faster-whisper, push-to-talk). Needs testing on the laptop |
-| 3 | Text to speech | Choose engine (e.g. Piper) |
+| 3 | Text to speech | Written (Piper, English and Hindi voices). Needs testing on the laptop |
 | 4 | Social media post drafting | Decide platforms and tone examples |
 | 5 | Home automation | List of devices and protocol (MQTT, Home Assistant, etc.) |
 | 6 | Hardware node | Arduino Nano ESP32 or Raspberry Pi; on hold |

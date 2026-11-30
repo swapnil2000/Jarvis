@@ -4,7 +4,7 @@ A personal, local-first JARVIS-style assistant for home automation and social me
 
 ## Status
 
-Phase 1 written: terminal chat with tool calling (time, simulated lights, notes) plus push-to-talk voice input. Not yet verified on a real model: run `python eval_tools.py` first. Software side first, on the laptop. The hardware node (Arduino Nano ESP32 or Raspberry Pi acting as mic/speaker) is on hold until the software works.
+Phase 1 verified on the laptop (`eval_tools.py` 10/10 with qwen3.5:9b). Phase 2 in progress: voice input works in English, Hindi and Hinglish; spoken replies (Piper) are written and waiting for a test on the laptop. The hardware node (Arduino Nano ESP32) is on hold until the software works.
 
 ## Goals
 
@@ -26,12 +26,16 @@ set PYTHONPATH=src          # Windows PowerShell: $env:PYTHONPATH="src"
 python -m jarvis.main
 ```
 
-Voice mode (push-to-talk, local speech to text):
+Voice mode (push-to-talk speech in, spoken replies out):
 
 ```bash
 pip install -r requirements-voice.txt
-python -m jarvis.main --voice
+run.bat                 # Windows: voice mode with spoken replies
+run.bat --mute          # voice in, silent replies
+run.bat --text          # typing only
 ```
+
+Replies are spoken in the language of the reply: Devanagari goes to the Hindi voice, everything else to the English voice. Code and long answers are not read out; Jarvis speaks a short summary and the full text stays on screen. Voices download once on first run into `voices/`. Choose voices with `JARVIS_TTS_VOICE_EN` and `JARVIS_TTS_VOICE_HI` in `.env`.
 
 See [docs/SETUP.md](docs/SETUP.md) for the full setup steps and what is still needed.
 
