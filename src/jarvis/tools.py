@@ -68,6 +68,25 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "save_file",
+            "description": (
+                "Save code or text as a real file (for example a .py or .txt file) in the Jarvis files folder. "
+                "To save code or text Jarvis already wrote in this chat, leave 'content' empty: the file is "
+                "filled in automatically with that exact text. Only fill 'content' for brand-new short text."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "filename": {"type": "string", "description": "File name with extension, e.g. tools_gui.py"},
+                    "content": {"type": "string", "description": "Leave empty to save the code/text from the last reply."},
+                },
+                "required": ["filename"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "list_notes",
             "description": "List the notes the user has saved, and the file they are stored in.",
             "parameters": {"type": "object", "properties": {}},
@@ -126,6 +145,43 @@ def save_note(text: str) -> str:
     return f"Saved note #{len(notes)} in {_data_dir() / 'notes.json'}."
 
 
+ALLOWED_EXTENSIONS = {
+    ".py", ".txt", ".md", ".json", ".csv", ".html", ".css", ".js", ".ts", ".jsx", ".tsx",
+    ".java", ".c", ".cpp", ".h", ".cs", ".go", ".rs", ".sql", ".yaml", ".yml", ".xml", ".ini", ".toml", ".sh",
+}
+
+
+def _files_dir() -> Path:
+    path = Path(os.getenv("JARVIS_FILES_DIR", "files"))
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def save_file(filename: str, content: str = "") -> str:
+    """Write text to a file inside the Jarvis files folder. Never overwrites an existing file."""
+    name = Path(str(filename).strip().replace("\\", "/")).name  # no folders, no ../
+    if not name or name.startswith("."):
+        return "Error: give a plain file name such as tools_gui.py."
+    ext = Path(name).suffix.lower()
+    if not ext:
+        name += ".txt"
+        ext = ".txt"
+    if ext not in ALLOWED_EXTENSIONS:
+        return f"Error: '{ext}' files are not allowed. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}."
+    content = str(content or "")
+    if not content.strip():
+        return "Error: there is no code or text to save yet. Ask the user what to save."
+    target = _files_dir() / name
+    n = 2
+    while target.exists():
+        target = _files_dir() / f"{Path(name).stem}_{n}{ext}"
+        n += 1
+    target.write_text(content.rstrip("\n") + "\n", encoding="utf-8")
+    return f"Saved {len(content.splitlines())} lines to {target}"
+
+
 def list_notes() -> str:
     notes = _read_json("notes.json", [])
     if not notes:
@@ -138,6 +194,7 @@ _REGISTRY = {
     "get_time": get_time,
     "set_light": set_light,
     "save_note": save_note,
+    "save_file": save_file,
     "list_notes": list_notes,
 }
 

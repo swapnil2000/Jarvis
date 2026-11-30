@@ -43,6 +43,24 @@ def last_user(messages: list) -> str:
     return ""
 
 
+def _role_content(m) -> tuple[str, str]:
+    if isinstance(m, dict):
+        return m.get("role", ""), str(m.get("content") or "")
+    return getattr(m, "role", ""), str(getattr(m, "content", "") or "")
+
+
+def last_saveable(messages: list) -> str:
+    """Code from the latest assistant reply that has a code block (the longest block),
+    else the text of the latest assistant reply. Lets save_file write the exact code
+    Jarvis already showed, instead of the model retyping it."""
+    texts = [c for r, c in map(_role_content, messages) if r == "assistant" and c.strip()]
+    for text in reversed(texts):
+        blocks = re.findall(r"```[^\n`]*\n(.*?)```", text, flags=re.DOTALL)
+        if blocks:
+            return max(blocks, key=len).strip("\n")
+    return clean(texts[-1]) if texts else ""
+
+
 def respond(client, model, messages, num_ctx, max_steps, confirm=input) -> str:
     """Send the conversation, run any tool calls, return the final reply text."""
     for _ in range(max_steps):
@@ -59,8 +77,11 @@ def respond(client, model, messages, num_ctx, max_steps, confirm=input) -> str:
             elif name in CONFIRM_FIRST and confirm(f"  allow {name}({args})? [y/N] ").lower() != "y":
                 result = "The user declined this action."
             else:
+                if name == "save_file" and not str(args.get("content", "")).strip():
+                    args["content"] = last_saveable(messages)
                 result = run_tool(name, args)
-            print(f"  [tool] {name}({args}) -> {result}")
+            shown = {k: (v[:60] + "..." if isinstance(v, str) and len(v) > 60 else v) for k, v in args.items()}
+            print(f"  [tool] {name}({shown}) -> {result}")
             messages.append({"role": "tool", "tool_name": name, "content": result})
     return "I stopped because I was calling tools too many times in a row."
 
@@ -90,6 +111,11 @@ def main() -> None:
         "when the user writes Hinglish in Roman letters, answer in Roman letters. "
         "Notes are saved locally in notes.json in the Jarvis data folder, not in any notes app.",
     )
+
+    # Always added, even when JARVIS_SYSTEM_PROMPT is overridden in .env
+    system += (" When the user asks to save code or text to a file (.py, .txt, ...), call save_file with "
+               "the file name and leave content empty, so the code you already wrote is saved exactly. "
+               "Never tell the user to copy and paste it themselves.")
 
     stt = None
     if args.voice:

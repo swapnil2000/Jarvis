@@ -22,6 +22,7 @@ CASES = [
     ("Save a note: call the client tomorrow", "save_note", {}),
     ("What notes do I have?", "list_notes", {}),
     ("Remind me to buy milk", "save_note", {}),
+    ("Save the code you wrote in a file called tools_gui.py", "save_file", {"filename": "tools_gui.py"}),
     ("Turn on the light", None, {}),  # room missing: should ask, not call a tool
     ("What is the capital of France?", None, {}),
     ("Write a one-line tweet about Monday motivation", None, {}),
