@@ -23,11 +23,12 @@ def sentence_lang(sentence: str) -> str:
     return "hi" if hindi > latin else "en"
 
 
-def spoken_segments(reply: str, max_chars: int = 280) -> list[tuple[str, str]]:
+def spoken_segments(reply: str, max_chars: int = 1500) -> list[tuple[str, str]]:
     """Turn a reply into [(language, text)] to read aloud.
 
-    Markdown and code are not read out. Long replies are cut to a short summary
-    followed by a note that the full answer is on screen.
+    Markdown and code are not read out (main.py first rewrites code replies into a spoken
+    summary; the code note below is only a fallback). Replies up to max_chars are read in
+    full; longer ones are cut with a note that the full answer is on screen.
     """
     text = reply or ""
     has_code = "```" in text
@@ -78,7 +79,7 @@ class TextToSpeech:
         }
         folder = Path(os.getenv("JARVIS_TTS_DIR", "voices"))
         self.folder = folder if folder.is_absolute() else PROJECT_ROOT / folder
-        self.max_chars = int(os.getenv("JARVIS_TTS_MAX_CHARS", "280"))
+        self.max_chars = int(os.getenv("JARVIS_TTS_MAX_CHARS", "1500"))
         self._loaded: dict = {}
 
     def _download(self, name: str) -> None:

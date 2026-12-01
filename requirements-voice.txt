@@ -9,3 +9,6 @@ nvidia-cudnn-cu12==9.*; sys_platform == "win32"
 piper-tts>=1.3
 # Wake word ("Hey Jarvis", runs on CPU)
 openwakeword>=0.6.0
+# Voice approval (speaker recognition, CPU)
+sherpa-onnx>=1.12
+PyAudioWPatch; sys_platform == "win32"

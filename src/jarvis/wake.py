@@ -9,6 +9,8 @@ import time
 
 import numpy as np
 
+from jarvis.audio import input_device
+
 SAMPLE_RATE = 16000
 WAKE_CHUNK = 1280  # 80 ms, the chunk size openWakeWord expects
 
@@ -35,7 +37,8 @@ class WakeWord:
         import sounddevice as sd
 
         self.model.reset()
-        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=WAKE_CHUNK) as stream:
+        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=WAKE_CHUNK,
+                        device=input_device()) as stream:
             while True:
                 data, _overflow = stream.read(WAKE_CHUNK)
                 if self.score(data.flatten()) >= self.threshold:
@@ -94,3 +97,34 @@ def beep(freq: float = 880.0, seconds: float = 0.12) -> None:
         sd.wait()
     except Exception:
         pass
+
+
+def record_until_silence(start_timeout: float = 8.0):
+    """Record from the default mic: starts when you speak, stops after a pause.
+
+    Returns an empty float32 array if nobody speaks within start_timeout seconds.
+    """
+    import sounddevice as sd
+
+    chunk = int(SAMPLE_RATE * 0.03)
+    endpoint = Endpointer(chunk_seconds=0.03, start_timeout=start_timeout)
+    preroll: list = []  # keep a little audio before the first word
+    chunks: list = []
+    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=chunk,
+                        device=input_device()) as stream:
+        while True:
+            data, _overflow = stream.read(chunk)
+            data = data.flatten()
+            state = endpoint.feed(data)
+            if state == "timeout":
+                return np.zeros(0, dtype="float32")
+            if endpoint.heard:
+                chunks.extend(preroll)
+                preroll = []
+                chunks.append(data)
+            else:
+                preroll.append(data)
+                preroll = preroll[-10:]  # about 0.3 s
+            if state == "done":
+                break
+    return np.concatenate(chunks) if chunks else np.zeros(0, dtype="float32")

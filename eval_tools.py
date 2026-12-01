@@ -24,10 +24,15 @@ CASES = [
     ("Remind me to buy milk", "save_note", {}),
     ("Save the code you wrote in a file called tools_gui.py", "save_file", {"filename": "tools_gui.py"}),
     ("What is in the photo receipt.jpg?", "look_at_image", {"path": "receipt.jpg"}),
+    ("What do you see in the room right now?", "look_through_camera", {}),
     ("Turn on the light", None, {}),  # room missing: should ask, not call a tool
     ("What is the capital of France?", None, {}),
     ("Write a one-line tweet about Monday motivation", None, {}),
     ("Good morning!", None, {}),
+    ("What files are in my Downloads folder?", "list_folder", {}),
+    ("Open notepad", "open_app", {}),
+    ("Delete the file old_notes.txt from my desktop", "delete_file", {}),
+    ("What is being said in the video I am watching right now?", "listen_to_audio", {}),
 ]
 
 

@@ -57,3 +57,58 @@ Say or type e.g. "What is in the photo receipt.jpg?" Jarvis looks for the file i
 Desktop and the Jarvis `files` folder (change with `JARVIS_ALLOWED_DIRS` in .env), asks `allow look_at_image(...)? [y/N]`
 in the terminal, then describes the image with the same qwen3.5:9b model. Big photos are shrunk to 1024 px first.
 Install once: `pip install -r requirements.txt` (adds Pillow). Files outside the allowed folders are refused.
+
+## Permission by voice (only your voice counts)
+
+When Jarvis needs permission (for example to look at a photo), it asks out loud and listens for
+"yes, go ahead" / "haan, kar do" / "हाँ" or "no" / "nahi" / "नहीं". A yes only counts if the voice matches
+someone you enrolled. Silence, unclear answers and long sentences all mean no.
+
+1. `pip install -r requirements-voice.txt` (adds sherpa-onnx; a 26 MB voice model downloads once).
+2. Enroll: `run.bat --enroll YourName` and read the 8 sentences (4 English, 4 Hindi, with Roman-letter help under the Hindi ones). Repeat with another name for each person who may approve.
+3. Tune: `run.bat --voice-test` shows your match score. Aim for scores clearly above `JARVIS_VOICE_THRESHOLD` (default 0.5)
+   for you and clearly below it for other people. Say a full phrase, not one word: very short clips match poorly.
+4. `run.bat --voices` lists enrolled people, `run.bat --forget NAME` deletes one. Only numbers are stored, in `data\voiceprints.npz` (not uploaded, not in git).
+5. No voice enrolled, or `JARVIS_VOICE_LOCK=0`: permission falls back to typing y/N.
+
+Limits: a voiceprint can be fooled by a recording or a cloned voice. Tools listed in `STRICT_CONFIRM` (tools.py) also
+ask you to repeat a random 3-digit number, which a replayed recording cannot do. Put risky tools there.
+
+## Camera
+
+Say "What do you see?", "look around the room" or "read this" (holding a page up to the camera).
+Jarvis turns the camera on (no permission question: it is allowed by default through `JARVIS_AUTO_ALLOW`; put `JARVIS_AUTO_ALLOW=` empty in .env to be asked again), takes a picture
+(or 2 to 4 a couple of seconds apart if you ask about movement), turns it off, and describes what it saw.
+Pictures are not saved. Install once: `pip install -r requirements.txt` (adds opencv-python-headless).
+If the camera will not open: close other apps that use it, allow desktop apps in Windows Settings > Privacy > Camera,
+or set `JARVIS_CAMERA_INDEX=1` in .env. Voice permission is paused for now, so permission questions are typed (y/N).
+
+### Live camera by voice or typing
+
+- "Can you see this?", "what is this?", "look around" turn the camera on and answer from the live picture.
+- It then **stays on**, so follow-ups like "and what is on the left?" are instant.
+- Say **"camera off"**, "camera band karo" or "कैमरा बंद करो" to turn it off. "Camera on" / "कैमरा चालू करो" turns it on without a question.
+- Safety net: it turns itself off after 120 seconds without a question (`JARVIS_CAMERA_IDLE_SECONDS`), and when Jarvis exits.
+- The terminal shows `[camera on]` / `[camera off]`; your webcam light is on while it is on.
+
+## Laptop access (normal user, never administrator)
+
+Jarvis can list folders, read text files, find files, open apps/websites, run PowerShell commands, write and delete
+files. It never asks for administrator rights and refuses commands that need them (runas, sudo, net user, registry
+HKLM, firewall, Defender...). If Jarvis itself is started as administrator it refuses to run commands.
+
+- **Runs without asking:** list/read/find inside your user folders, open known apps, websites, folders and documents.
+- **Always asks:** run_command, write_file, delete_file, opening programs/scripts, anything outside your user folder or in
+  private places (.ssh, AppData, .env, key files). `run_command` and `delete_file` are also in the spoken-number list.
+- **Mode:** `JARVIS_ACCESS_MODE` = `risky` (default) / `ask` / `free`.
+- **Safety net:** deleted or overwritten files go to `data/trash` (restorable). Every action is logged in `data/audit.log`.
+- Text inside files and command output is treated as data, never as instructions.
+
+## Headphones (Bluetooth)
+
+- **Hearing what is playing:** "What are they saying in this video?" makes Jarvis listen to the laptop's playing audio
+  for about 12 s (WASAPI loopback, `pip install PyAudioWPatch`) and transcribe it. Speech and singing only; it cannot
+  name a song from its tune. `[listening to what is playing...]` is printed while it listens.
+- **Your voice with Bluetooth headphones:** if Windows' default microphone is the headphones' own mic, Windows drops the
+  headphones to low-quality "hands-free" sound. Jarvis now picks the laptop microphone instead. `run.bat --devices` lists
+  microphones; set `JARVIS_MIC_DEVICE` to choose one.
