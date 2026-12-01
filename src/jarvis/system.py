@@ -41,7 +41,11 @@ APPS = {
     "task manager": "taskmgr", "settings": "ms-settings:", "terminal": "wt", "word": "winword",
     "excel": "excel", "powerpoint": "powerpnt", "snipping tool": "snippingtool", "spotify": "spotify",
     "camera app": "microsoft.windows.camera:",
+    "n8n": os.getenv("JARVIS_N8N_URL", "http://localhost:5678"),
 }
+_DOCKER = Path(os.getenv("ProgramFiles", r"C:\Program Files")) / "Docker" / "Docker" / "Docker Desktop.exe"
+if _DOCKER.exists():
+    APPS["docker"] = APPS["docker desktop"] = str(_DOCKER)
 
 BLOCKED = [
     r"\brunas\b", r"-verb\s+runas", r"\bsudo\b", r"\bdoas\b", r"\bsu\s+-?\w*\s*$", r"\bgsudo\b",
