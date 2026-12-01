@@ -54,14 +54,14 @@ class SpeechToText:
             return np.zeros(0, dtype="float32")
         return np.concatenate(chunks).flatten()
 
-    def record_auto(self, start_timeout: float = 8.0):
+    def record_auto(self, start_timeout: float = 8.0, prefix=None):
         """Hands-free recording: starts when you speak, stops after a pause."""
         from jarvis.wake import record_until_silence
 
-        return record_until_silence(start_timeout)
+        return record_until_silence(start_timeout, prefix)
 
-    def listen_auto(self, start_timeout: float = 8.0) -> str:
-        return self.transcribe(self.record_auto(start_timeout))
+    def listen_auto(self, start_timeout: float = 8.0, prefix=None) -> str:
+        return self.transcribe(self.record_auto(start_timeout, prefix))
 
     def transcribe(self, audio) -> str:
         if len(audio) == 0:

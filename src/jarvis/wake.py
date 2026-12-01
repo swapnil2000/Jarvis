@@ -56,7 +56,7 @@ class Endpointer:
                  silence_seconds: float | None = None, max_seconds: float = 30.0):
         self.chunk_seconds = chunk_seconds
         self.start_timeout = start_timeout
-        self.silence_seconds = silence_seconds if silence_seconds is not None else float(os.getenv("JARVIS_SILENCE_SECONDS", "1.2"))
+        self.silence_seconds = silence_seconds if silence_seconds is not None else float(os.getenv("JARVIS_SILENCE_SECONDS", "1.0"))
         self.max_seconds = max_seconds
         self.calibration: list[float] = []
         self.threshold = 0.012
@@ -99,7 +99,7 @@ def beep(freq: float = 880.0, seconds: float = 0.12) -> None:
         pass
 
 
-def record_until_silence(start_timeout: float = 8.0):
+def record_until_silence(start_timeout: float = 8.0, prefix=None):
     """Record from the default mic: starts when you speak, stops after a pause.
 
     Returns an empty float32 array if nobody speaks within start_timeout seconds.
@@ -117,7 +117,7 @@ def record_until_silence(start_timeout: float = 8.0):
             data = data.flatten()
             state = endpoint.feed(data)
             if state == "timeout":
-                return np.zeros(0, dtype="float32")
+                return prefix.astype("float32") if prefix is not None and len(prefix) else np.zeros(0, dtype="float32")
             if endpoint.heard:
                 chunks.extend(preroll)
                 preroll = []
@@ -127,4 +127,7 @@ def record_until_silence(start_timeout: float = 8.0):
                 preroll = preroll[-10:]  # about 0.3 s
             if state == "done":
                 break
-    return np.concatenate(chunks) if chunks else np.zeros(0, dtype="float32")
+    audio = np.concatenate(chunks) if chunks else np.zeros(0, dtype="float32")
+    if prefix is not None and len(prefix):  # the first words heard while Jarvis was still talking
+        audio = np.concatenate([prefix.astype("float32"), audio])
+    return audio

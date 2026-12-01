@@ -4,7 +4,7 @@
 
 1. Install Python 3.11+ and Git.
 2. Install Ollama from https://ollama.com and confirm `ollama --version` works.
-3. Pull a model: `ollama pull qwen3.5:9b` (about 5.6 GB, fits in 8 GB VRAM; scored 10/10 on eval_tools.py vs 9/10 for qwen3:8b). Keep `JARVIS_NUM_CTX=4096`: at the default 40960 context the model needs about 11 GB and spills onto the CPU. Check with `ollama ps`; it should say `100% GPU`.
+3. Pull a model: `ollama pull qwen3.5:9b` (about 5.6 GB, fits in 8 GB VRAM; scored 10/10 on eval_tools.py vs 9/10 for qwen3:8b). Use `JARVIS_NUM_CTX=8192` (the tool list and prompt now take about 2,600 tokens, so 4096 cuts long answers off). At the default 40960 context the model needs about 11 GB and spills onto the CPU. Check with `ollama ps` while Jarvis runs; it should say `100% GPU`. If it does not, try 6144.
 4. Create a virtual environment and install dependencies (see README quick start).
 5. Copy `.env.example` to `.env` and adjust the model if needed.
 6. Run `python eval_tools.py` and keep the results table.
@@ -112,3 +112,25 @@ HKLM, firewall, Defender...). If Jarvis itself is started as administrator it re
 - **Your voice with Bluetooth headphones:** if Windows' default microphone is the headphones' own mic, Windows drops the
   headphones to low-quality "hands-free" sound. Jarvis now picks the laptop microphone instead. `run.bat --devices` lists
   microphones; set `JARVIS_MIC_DEVICE` to choose one.
+
+## Conversation mode (talk like a real conversation)
+
+With `run.bat` (voice + wake word): say "Jarvis" once, then just keep talking. Jarvis listens for 20 seconds after each
+reply, speaks the first sentence about a second after the model starts writing (not after it finishes), and uses short
+spoken-style answers. Talk over Jarvis to interrupt it; it stops and listens. Say "thanks", "that's all" or "bye" to end
+the conversation. Code blocks are never read aloud (Jarvis says what the code does first). Tune in `.env`:
+`JARVIS_BARGE_IN=0` for speakers, `JARVIS_BARGE_THRESHOLD`, `JARVIS_FOLLOWUP_SECONDS`, `JARVIS_SILENCE_SECONDS`. `JARVIS_TALK=0` returns to the old mode.
+
+## Permission by voice
+
+In voice mode every permission question is spoken and answered by voice: Jarvis says what it wants to do ("May I run this
+command: ...?") and you say "yes", "go ahead", "haan" or "no". Silence or an unclear answer means no. Typing `y/N` is only
+used when you run without a microphone. Optional: `JARVIS_VOICE_LOCK=1` accepts a "yes" only from enrolled voices
+(`run.bat --enroll YourName`) and adds a spoken random number for commands and deletes.
+
+## Long answers: spoken summary
+
+If an answer is longer than `JARVIS_SUMMARY_CHARS` (400 characters, about 60 words), Jarvis prints the full answer and says
+"Here is the summary of your question", then 2-4 sentences that keep the important numbers, then "The full answer is on
+screen". Say "read the full answer", "give me the detailed answer" or "poora jawab batao" to hear all of it. Short answers
+are still spoken as they are written.

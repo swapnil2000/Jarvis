@@ -20,7 +20,7 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-SYSTEM_TOOLS = {"list_folder", "read_file", "find_files", "open_app", "run_command", "write_file",
+SYSTEM_TOOLS = {"list_folder", "count_items", "read_file", "find_files", "open_app", "run_command", "write_file",
                 "delete_file", "system_info"}
 ALWAYS_ASK = {"run_command", "write_file", "delete_file"}
 
@@ -192,7 +192,7 @@ def needs_ask(name: str, args: dict) -> bool:
         return True
     if name == "open_app":
         return _open_kind(str(args.get("target", args.get("name", ""))))[0] not in {"url", "alias", "safe"}
-    if name in {"list_folder", "find_files"}:
+    if name in {"list_folder", "find_files", "count_items"}:
         return not _free_to_read(resolve(str(args.get("path", args.get("folder", "")))))
     if name == "read_file":
         return not _free_to_read(resolve(str(args.get("path", ""))))
@@ -231,6 +231,49 @@ def list_folder(path: str = "") -> str:
     more = f"\n... and {len(entries) - 60} more" if len(entries) > 60 else ""
     _audit("list_folder", str(p))
     return f"{p}:\n" + "\n".join(shown) + more if shown else f"{p} is empty."
+
+
+def count_items(path: str = "", recursive: bool = False) -> str:
+    """Exact number of files and folders. Top level only by default (instant); recursive counts everything inside."""
+    root = resolve(path)
+    if not root.is_dir():
+        return f"Error: '{path}' is not a folder I can find."
+    start = time.time()
+    folders = files = 0
+    stopped = False
+    try:
+        if not recursive:
+            with os.scandir(root) as it:
+                for entry in it:
+                    if entry.is_dir(follow_symlinks=False):
+                        folders += 1
+                    else:
+                        files += 1
+        else:
+            stack = [root]
+            while stack:
+                if time.time() - start > 40:
+                    stopped = True
+                    break
+                try:
+                    with os.scandir(stack.pop()) as it:
+                        for entry in it:
+                            if entry.is_dir(follow_symlinks=False):
+                                folders += 1
+                                if entry.name.lower() not in SENSITIVE_DIRS:
+                                    stack.append(entry.path)
+                            else:
+                                files += 1
+                except OSError:
+                    continue
+    except PermissionError:
+        return f"Error: Windows does not let me open {root}."
+    scope = "including everything inside the subfolders" if recursive else "directly inside it (not counting what is inside the subfolders)"
+    _audit("count_items", f"{root} recursive={recursive}", f"{folders} folders, {files} files")
+    note = " I stopped after 40 seconds, so the real number is higher." if stopped else ""
+    return (f"{root} has {folders + files} items {scope}: {folders} folders and {files} files. "
+            f"This count is exact.{note}" if not stopped else
+            f"{root}: at least {folders + files} items so far ({folders} folders, {files} files).{note}")
 
 
 def read_file(path: str, max_chars: int = 6000) -> str:

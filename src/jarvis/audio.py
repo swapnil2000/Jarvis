@@ -17,6 +17,21 @@ _chosen: dict = {}
 _stt = None
 
 
+_HEAR = re.compile(
+    r"\b(listen|hear)\b.{0,30}\b(what|that|this|it|the (video|song|audio|music|sound))\b.{0,30}\b(hearing|listening|playing|saying)\b"
+    r"|\b(listen|hear)\b.{0,12}\b(to )?(this|the) (video|song|audio|music|sound|call)\b"
+    r"|\bwhat\b.{0,12}\b(am i|i am|i'm|is|are|'s)\b.{0,12}\b(hearing|listening to|playing)\b"
+    r"|\bwhat\b.{0,20}\b(is|are|was)\b.{0,15}\b(being said|they saying|he saying|she saying|saying in)\b"
+    r"|\bkya\b.{0,15}\b(chal raha|baj raha|sun raha|bol raha|bol rahe)\b|क्या (चल|बज|सुन|बोल)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def wants_to_hear_audio(text: str) -> bool:
+    """True when the user asks what is playing or being said right now (so Jarvis must listen, not guess)."""
+    return bool(_HEAR.search(text or ""))
+
+
 def set_stt(stt) -> None:
     """main.py shares its loaded speech model so what is playing can be transcribed without a second copy."""
     global _stt

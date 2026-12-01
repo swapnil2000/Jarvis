@@ -54,6 +54,21 @@ def describe_action(name: str, args: dict, hindi: bool = False) -> str:
     if name == "run_file":
         target = str(args.get("filename", args.get("path", "")))
         return f"क्या मैं {target} चला दूँ?" if hindi else f"May I run {target}?"
+    short = lambda v, n=110: (str(v)[:n] + "...") if len(str(v)) > n else str(v)
+    if name == "run_command":
+        cmd = short(args.get("command", ""))
+        return f"क्या मैं यह कमांड चला दूँ: {cmd}?" if hindi else f"May I run this command: {cmd}?"
+    if name == "write_file":
+        return (f"क्या मैं {short(args.get('path', ''), 70)} फ़ाइल में लिख दूँ?" if hindi
+                else f"May I write the file {short(args.get('path', ''), 70)}?")
+    if name == "delete_file":
+        return (f"क्या मैं {short(args.get('path', ''), 70)} डिलीट कर दूँ?" if hindi
+                else f"May I delete {short(args.get('path', ''), 70)}?")
+    if name == "open_app":
+        return f"क्या मैं {short(args.get('target', ''), 70)} खोल दूँ?" if hindi else f"May I open {short(args.get('target', ''), 70)}?"
+    if name in {"read_file", "list_folder", "find_files"}:
+        where = short(args.get("path", args.get("name", "")), 70)
+        return f"क्या मैं {where} देख सकता हूँ?" if hindi else f"May I look at {where}?"
     return f"क्या मैं {name} चला सकता हूँ?" if hindi else f"May I use {name}?"
 
 
@@ -71,7 +86,7 @@ class VoiceApproval:
         if self.tts:
             self.tts.speak(text)
 
-    def _listen(self, seconds: float = 8.0):
+    def _listen(self, seconds: float = 10.0):
         audio = self.stt.record_auto(start_timeout=seconds)
         heard = self.stt.transcribe(audio) if len(audio) else ""
         return audio, heard
